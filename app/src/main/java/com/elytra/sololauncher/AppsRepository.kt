@@ -143,7 +143,7 @@ class AppsRepository(private val context: Context) {
         return try {
             if (!launcherApps.hasShortcutHostPermission()) return emptyList()
             val query = LauncherApps.ShortcutQuery().apply {
-                setPackageName(app.packageName)
+                setPackage(app.packageName)
                 setQueryFlags(
                     LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
                             LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
