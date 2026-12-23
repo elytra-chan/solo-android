@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -17,8 +18,8 @@
 
         <ImageView
             android:id="@+id/ivBottomSheetAppIcon"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             tools:ignore="ContentDescription"
             tools:src="@android:drawable/sym_def_app_icon" />
 
@@ -39,6 +40,20 @@
         android:layout_height="1dp"
         android:background="#33FFFFFF" />
 
+    <!-- Aviso si aún no es launcher predeterminado -->
+    <TextView
+        android:id="@+id/tvDefaultLauncherHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:paddingVertical="12dp"
+        android:text="Toca aquí para establecer Solo Launcher como inicio predeterminado y activar App Shortcuts"
+        android:textColor="#BBBBBB"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
     <!-- Contenedor para Shortcuts dinámicos -->
     <LinearLayout
         android:id="@+id/containerShortcuts"
@@ -51,7 +66,7 @@
     <LinearLayout
         android:id="@+id/btnAppInfo"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="52dp"
         android:background="?attr/selectableItemBackground"
         android:clickable="true"
         android:focusable="true"
@@ -63,8 +78,7 @@
             android:layout_height="24dp"
             android:src="@android:drawable/ic_menu_info_details"
             app:tint="#FFFFFF"
-            tools:ignore="ContentDescription"
-            xmlns:app="http://schemas.android.com/apk/res-auto" />
+            tools:ignore="ContentDescription" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -79,7 +93,7 @@
     <LinearLayout
         android:id="@+id/btnUninstall"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="52dp"
         android:background="?attr/selectableItemBackground"
         android:clickable="true"
         android:focusable="true"
@@ -91,8 +105,7 @@
             android:layout_height="24dp"
             android:src="@android:drawable/ic_menu_delete"
             app:tint="#FF5252"
-            tools:ignore="ContentDescription"
-            xmlns:app="http://schemas.android.com/apk/res-auto" />
+            tools:ignore="ContentDescription" />
 
         <TextView
             android:layout_width="wrap_content"

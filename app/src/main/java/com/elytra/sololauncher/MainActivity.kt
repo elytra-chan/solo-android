@@ -1,26 +1,23 @@
 package com.elytra.sololauncher
 
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.LauncherApps
-import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
-import android.provider.Settings
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.elytra.sololauncher.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,16 +52,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupWindowInsets() {
+        val baseTopMargin = (16 * resources.displayMetrics.density).toInt()
+        val baseBottomPadding = (16 * resources.displayMetrics.density).toInt()
+
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val statusBars = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             val navigationBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
 
-            binding.searchBarCard.updatePadding(
-                top = statusBars.top + 16
-            )
+            binding.searchBarCard.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                topMargin = statusBars.top + baseTopMargin
+            }
             binding.recyclerViewApps.updatePadding(
-                bottom = maxOf(navigationBars.bottom, ime.bottom) + 100
+                bottom = maxOf(navigationBars.bottom, ime.bottom) + baseBottomPadding
             )
             insets
         }
@@ -75,6 +75,9 @@ class MainActivity : AppCompatActivity() {
             onClick = { app ->
                 hideKeyboard()
                 repository.launchApp(app)
+                if (binding.etSearch.text?.isNotEmpty() == true) {
+                    binding.etSearch.setText("")
+                }
             },
             onLongClick = { app ->
                 hideKeyboard()
@@ -91,11 +94,17 @@ class MainActivity : AppCompatActivity() {
             }
         )
 
-        binding.recyclerViewApps.layoutManager = GridLayoutManager(this, 4)
+        binding.recyclerViewApps.layoutManager = LinearLayoutManager(this)
         binding.recyclerViewApps.adapter = adapter
     }
 
     private fun setupSearch() {
+        binding.ivSearchIcon.setOnClickListener {
+            binding.etSearch.requestFocus()
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(binding.etSearch, InputMethodManager.SHOW_IMPLICIT)
+        }
+
         binding.etSearch.addTextChangedListener { text ->
             val query = text?.toString() ?: ""
             binding.btnClearSearch.visibility = if (query.isNotEmpty()) View.VISIBLE else View.GONE
@@ -126,10 +135,12 @@ class MainActivity : AppCompatActivity() {
     private fun loadApps() {
         lifecycleScope.launch(Dispatchers.IO) {
             val apps = repository.loadInstalledApps()
+            val currentQuery = binding.etSearch.text?.toString() ?: ""
+            val displayed = repository.filterApps(apps, currentQuery)
             withContext(Dispatchers.Main) {
                 allApps = apps
-                adapter.submitList(apps)
-                binding.tvEmptyState.visibility = if (apps.isEmpty()) View.VISIBLE else View.GONE
+                adapter.submitList(displayed)
+                binding.tvEmptyState.visibility = if (displayed.isEmpty()) View.VISIBLE else View.GONE
             }
         }
     }
@@ -138,7 +149,11 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch(Dispatchers.Default) {
             val filtered = repository.filterApps(allApps, query)
             withContext(Dispatchers.Main) {
-                adapter.submitList(filtered)
+                adapter.submitList(filtered) {
+                    if (filtered.isNotEmpty()) {
+                        binding.recyclerViewApps.scrollToPosition(0)
+                    }
+                }
                 binding.tvEmptyState.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
             }
         }
@@ -149,16 +164,28 @@ class MainActivity : AppCompatActivity() {
             override fun onPackageAdded(packageName: String, user: UserHandle) {
                 loadApps()
             }
+
             override fun onPackageRemoved(packageName: String, user: UserHandle) {
                 loadApps()
             }
+
             override fun onPackageChanged(packageName: String, user: UserHandle) {
                 loadApps()
             }
-            override fun onPackagesAvailable(packageNames: Array<out String>?, user: UserHandle, replacing: Boolean) {
+
+            override fun onPackagesAvailable(
+                packageNames: Array<out String>?,
+                user: UserHandle,
+                replacing: Boolean
+            ) {
                 loadApps()
             }
-            override fun onPackagesUnavailable(packageNames: Array<out String>?, user: UserHandle, replacing: Boolean) {
+
+            override fun onPackagesUnavailable(
+                packageNames: Array<out String>?,
+                user: UserHandle,
+                replacing: Boolean
+            ) {
                 loadApps()
             }
         }
@@ -168,12 +195,11 @@ class MainActivity : AppCompatActivity() {
     private fun setupBackPress() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (binding.etSearch.text.toString().isNotEmpty()) {
+                if (binding.etSearch.text?.isNotEmpty() == true) {
                     binding.etSearch.setText("")
                     hideKeyboard()
                 } else {
-                    // En un launcher real, pulsar atrás en la home no hace nada o vuelve arriba
-                    binding.recyclerView.smoothScrollToPosition(0)
+                    binding.recyclerViewApps.smoothScrollToPosition(0)
                 }
             }
         })
@@ -187,7 +213,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Refrescar lista por si acaso
         loadApps()
     }
 

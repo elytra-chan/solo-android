@@ -37,11 +37,14 @@ class AppsAdapter(
 
     class DiffCallback : DiffUtil.ItemCallback<AppInfo>() {
         override fun areItemsTheSame(oldItem: AppInfo, newItem: AppInfo): Boolean {
-            return oldItem.packageName == newItem.packageName && oldItem.user == newItem.user
+            return oldItem.launcherActivityInfo.componentName == newItem.launcherActivityInfo.componentName &&
+                oldItem.user == newItem.user
         }
 
         override fun areContentsTheSame(oldItem: AppInfo, newItem: AppInfo): Boolean {
-            return oldItem.label == newItem.label && oldItem.icon == newItem.icon
+            return oldItem.label == newItem.label &&
+                oldItem.packageName == newItem.packageName &&
+                oldItem.isSystemApp == newItem.isSystemApp
         }
     }
 }

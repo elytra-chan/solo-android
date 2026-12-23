@@ -2,13 +2,16 @@ package com.elytra.sololauncher
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
+import android.graphics.drawable.Drawable
 import android.net.Uri
-import android.os.UserHandle
 import android.os.UserManager
 import android.provider.Settings
 import android.widget.Toast
 import java.text.Collator
+import java.text.Normalizer
 import java.util.Locale
 
 class AppsRepository(private val context: Context) {
@@ -25,16 +28,17 @@ class AppsRepository(private val context: Context) {
         for (profile in profiles) {
             val activities = launcherApps.getActivityList(null, profile)
             for (info in activities) {
-                // Excluirnos a nosotros mismos del listado del launcher
                 if (info.applicationInfo.packageName == context.packageName) continue
 
-                val label = info.label?.toString() ?: info.name
+                val label = info.label?.toString() ?: info.componentName.className
+                val isSystem = (info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
                 list.add(
                     AppInfo(
                         label = label,
                         packageName = info.applicationInfo.packageName,
                         user = profile,
                         launcherActivityInfo = info,
+                        isSystemApp = isSystem,
                         icon = info.getIcon(0)
                     )
                 )
@@ -46,12 +50,14 @@ class AppsRepository(private val context: Context) {
 
     fun filterApps(apps: List<AppInfo>, query: String): List<AppInfo> {
         if (query.isBlank()) return apps
-        val normalizedQuery = normalize(query)
+        val normalizedQuery = normalize(query.trim())
+        if (normalizedQuery.isEmpty()) return apps
 
         val exactMatches = mutableListOf<AppInfo>()
         val startsWithMatches = mutableListOf<AppInfo>()
         val wordStartsWithMatches = mutableListOf<AppInfo>()
         val containsMatches = mutableListOf<AppInfo>()
+        val subsequenceMatches = mutableListOf<AppInfo>()
 
         for (app in apps) {
             val normalizedLabel = normalize(app.label)
@@ -62,15 +68,30 @@ class AppsRepository(private val context: Context) {
                 normalizedLabel.startsWith(normalizedQuery) -> startsWithMatches.add(app)
                 words.any { it.startsWith(normalizedQuery) } -> wordStartsWithMatches.add(app)
                 normalizedLabel.contains(normalizedQuery) -> containsMatches.add(app)
+                isSubsequence(normalizedQuery, normalizedLabel) -> subsequenceMatches.add(app)
             }
         }
 
-        return exactMatches + startsWithMatches + wordStartsWithMatches + containsMatches
+        return exactMatches + startsWithMatches + wordStartsWithMatches + containsMatches + subsequenceMatches
+    }
+
+    private fun isSubsequence(query: String, target: String): Boolean {
+        if (query.length < 2) return false
+        var qi = 0
+        for (ch in target) {
+            if (ch == query[qi]) {
+                qi++
+                if (qi == query.length) return true
+            }
+        }
+        return false
     }
 
     private fun normalize(input: String): String {
-        val normalized = java.text.Normalizer.normalize(input, java.text.Normalizer.Form.NFD)
-        return "\\p{InCombiningDiacriticalMarks}+".toRegex().replace(normalized, "").lowercase(Locale.getDefault())
+        val normalized = Normalizer.normalize(input, Normalizer.Form.NFD)
+        return "\\p{InCombiningDiacriticalMarks}+".toRegex()
+            .replace(normalized, "")
+            .lowercase(Locale.getDefault())
     }
 
     fun launchApp(app: AppInfo) {
@@ -78,7 +99,7 @@ class AppsRepository(private val context: Context) {
             launcherApps.startMainActivity(
                 app.launcherActivityInfo.componentName,
                 app.user,
-                app.launcherActivityInfo.getBadgedBounds(app.user),
+                null,
                 null
             )
         } catch (e: Exception) {
@@ -110,8 +131,17 @@ class AppsRepository(private val context: Context) {
         context.startActivity(intent)
     }
 
-    fun getShortcuts(app: AppInfo): List<android.content.pm.ShortcutInfo> {
+    fun hasShortcutHostPermission(): Boolean {
         return try {
+            launcherApps.hasShortcutHostPermission()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun getShortcuts(app: AppInfo): List<ShortcutInfo> {
+        return try {
+            if (!launcherApps.hasShortcutHostPermission()) return emptyList()
             val query = LauncherApps.ShortcutQuery().apply {
                 setPackageName(app.packageName)
                 setQueryFlags(
@@ -126,7 +156,15 @@ class AppsRepository(private val context: Context) {
         }
     }
 
-    fun launchShortcut(app: AppInfo, shortcut: android.content.pm.ShortcutInfo) {
+    fun getShortcutIcon(shortcut: ShortcutInfo): Drawable? {
+        return try {
+            launcherApps.getShortcutIconDrawable(shortcut, 0)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun launchShortcut(app: AppInfo, shortcut: ShortcutInfo) {
         try {
             launcherApps.startShortcut(
                 app.packageName,

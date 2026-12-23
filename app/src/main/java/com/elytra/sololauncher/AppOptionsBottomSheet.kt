@@ -1,12 +1,12 @@
 package com.elytra.sololauncher
 
+import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
 import com.elytra.sololauncher.databinding.BottomSheetAppOptionsBinding
 import com.elytra.sololauncher.databinding.ItemShortcutBinding
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -39,32 +39,44 @@ class AppOptionsBottomSheet(
             binding.ivBottomSheetAppIcon.setImageDrawable(app.icon)
         }
 
-        // Cargar App Shortcuts
-        val shortcuts = repository.getShortcuts(app)
-        if (shortcuts.isNotEmpty()) {
-            binding.containerShortcuts.removeAllViews()
-            for (shortcut in shortcuts) {
-                val shortcutBinding = ItemShortcutBinding.inflate(layoutInflater, binding.containerShortcuts, false)
-                val label = shortcut.shortLabel?.toString() ?: shortcut.longLabel?.toString() ?: "Atajo"
-                shortcutBinding.tvShortcutName.text = label
-                try {
-                    val iconDrawable = repository.context.packageManager.getShortcutIconDrawable(shortcut, 0)
+        if (!repository.hasShortcutHostPermission()) {
+            binding.containerShortcuts.visibility = View.GONE
+            binding.tvDefaultLauncherHint.visibility = View.VISIBLE
+            binding.tvDefaultLauncherHint.setOnClickListener {
+                dismiss()
+                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+            }
+        } else {
+            binding.tvDefaultLauncherHint.visibility = View.GONE
+            val shortcuts = repository.getShortcuts(app)
+            if (shortcuts.isNotEmpty()) {
+                binding.containerShortcuts.removeAllViews()
+                for (shortcut in shortcuts) {
+                    val shortcutBinding = ItemShortcutBinding.inflate(
+                        layoutInflater,
+                        binding.containerShortcuts,
+                        false
+                    )
+                    val label = shortcut.shortLabel?.toString()
+                        ?: shortcut.longLabel?.toString()
+                        ?: "Atajo"
+                    shortcutBinding.tvShortcutName.text = label
+
+                    val iconDrawable = repository.getShortcutIcon(shortcut)
                     if (iconDrawable != null) {
                         shortcutBinding.ivShortcutIcon.setImageDrawable(iconDrawable)
                     }
-                } catch (e: Exception) {
-                    // Usar icono por defecto si falla
-                }
 
-                shortcutBinding.root.setOnClickListener {
-                    dismiss()
-                    onShortcutClicked(app, shortcut)
+                    shortcutBinding.root.setOnClickListener {
+                        dismiss()
+                        onShortcutClicked(app, shortcut)
+                    }
+                    binding.containerShortcuts.addView(shortcutBinding.root)
                 }
-                binding.containerShortcuts.addView(shortcutBinding.root)
+                binding.containerShortcuts.visibility = View.VISIBLE
+            } else {
+                binding.containerShortcuts.visibility = View.GONE
             }
-            binding.containerShortcuts.visibility = View.VISIBLE
-        } else {
-            binding.containerShortcuts.visibility = View.GONE
         }
 
         binding.btnAppInfo.setOnClickListener {
@@ -72,10 +84,14 @@ class AppOptionsBottomSheet(
             onAppInfoClicked(app)
         }
 
-        // Verificar si es app de sistema para ocultar desinstalar opcionalmente o dejar que el sistema decida
-        binding.btnUninstall.setOnClickListener {
-            dismiss()
-            onUninstallClicked(app)
+        if (app.isSystemApp) {
+            binding.btnUninstall.visibility = View.GONE
+        } else {
+            binding.btnUninstall.visibility = View.VISIBLE
+            binding.btnUninstall.setOnClickListener {
+                dismiss()
+                onUninstallClicked(app)
+            }
         }
     }
 

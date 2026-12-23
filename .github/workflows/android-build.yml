@@ -22,14 +22,16 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Android SDK & Build Tools via gradle or command
-        uses: android-actions/setup-android@v3
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build with Gradle directly
-        run: gradle assembleDebug
+      - name: Prepare gradlew permissions and line endings
+        run: |
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
+
+      - name: Build Debug APKs with Gradle
+        run: ./gradlew assembleDebug
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4

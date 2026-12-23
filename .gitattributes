@@ -1,0 +1,8 @@
+* text=auto
+gradlew text executable=1
+gradlew.bat text
+*.sh text
+*.kt text
+*.xml text
+*.gradle text
+*.properties text
