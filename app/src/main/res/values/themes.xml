@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.SoloLauncher" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Fondo transparente para ver el fondo de pantalla -->
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
